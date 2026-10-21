@@ -13,8 +13,13 @@ them into a **Reviewer (PDF)**, **Flashcards**, and **Practice Questions** — p
 
 | File | What it covers |
 |---|---|
+| [GETTING_STARTED.md](GETTING_STARTED.md) | Detailed setup, building from the command line, the first-run flow, and troubleshooting. |
 | [FEATURES.md](FEATURES.md) | The full feature list — what each feature does for the user and how it works under the hood. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Developer internals: layers, data model, parsers, AI pipeline, calendar engine, widgets, DI. |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Ground rules, branching, the pre-PR checklist, and where new code goes. |
+
+Asset documentation lives one level up, in [`../design/README.md`](../design/README.md) —
+every header, mascot, icon, and branding file, and which screen consumes it.
 
 ## Building & running
 
@@ -31,12 +36,13 @@ Open the `Revyu` folder, let Gradle sync, then Run. The project uses the standar
 **From the command line**
 
 ```bash
-export JAVA_HOME=/path/to/jdk17        # Windows: $env:JAVA_HOME=...
-gradle :app:testDebugUnitTest          # run the unit tests (25 tests)
-gradle :app:assembleDebug              # build the debug APK
+export JAVA_HOME=/path/to/jdk17              # Windows: $env:JAVA_HOME=...
+./gradlew :app:testDebugUnitTest             # run the unit tests (92 tests)
+./gradlew :app:assembleDebug                 # build the debug APK
 ```
 
-The debug APK lands in `app/build/outputs/apk/debug/app-debug.apk`.
+The debug APK lands in `app/build/outputs/apk/debug/app-debug.apk`. Full setup details,
+including troubleshooting, are in [GETTING_STARTED.md](GETTING_STARTED.md).
 
 ## Tech stack
 
@@ -51,9 +57,22 @@ The debug APK lands in `app/build/outputs/apk/debug/app-debug.apk`.
 | File reading | PDFBox-Android (PDF), built-in Zip+XmlPullParser (DOCX), plain (TXT/MD) |
 | PDF output | Android's built-in `PdfDocument` (no PDF library for rendering) |
 | Background | WorkManager (daily Smart Calendar check + widget refresh) |
-| Key versions | AGP 8.5.2 / Kotlin 1.9.24 / Compose BOM 2024.06.00 / Room 2.6.1 / Gradle 8.7 |
+| Key versions | AGP 8.5.2 / Kotlin 1.9.24 / Compose BOM 2024.06.00 / Room 2.6.1 / Gradle 8.10.2 |
 
 ## Project layout (top level)
+
+```
+.
+├── app/                       the Android app (source, resources, tests)
+├── design/                    visual asset master — see design/README.md
+├── docs/                      this folder: technical documentation
+├── resources/                 source material: school calendar, study load, thesis, reports
+├── planning/                  build plans and scratch notes
+├── gradle/  build.gradle.kts  settings.gradle.kts  gradlew(.bat)
+└── README.md
+```
+
+Inside the app module:
 
 ```
 app/src/main/java/com/revyu/app/

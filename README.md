@@ -10,14 +10,39 @@ Ultra (free)** via OpenRouter.
 
 ---
 
+## Documentation
+
+| Where | What it holds |
+|---|---|
+| [docs/](docs/README.md) | Technical documentation — setup, features, architecture, contributing. |
+| [design/](design/README.md) | Every visual asset and which screen consumes it. |
+| [resources/](resources/README.md) | Source material: school calendar, study load, thesis, reports. |
+| [planning/](planning/) | Build plans and scratch notes. |
+
+Personal notes, daily logs, and thesis work live in a separate **Obsidian vault**, kept out
+of this repository so the code repo stays clean.
+
+## Project structure
+
+```
+.
+├── app/            Android app source, resources, and unit tests
+├── design/         visual asset master (headers, mascots, branding, screens, icons)
+├── docs/           technical documentation
+├── resources/      school calendar, study load, thesis, reports
+└── planning/       build plans and notes
+```
+
 ## Opening the project
 
 1. **Android Studio** — use a recent stable release (Koala/2024.1 or newer). File →
-   Open → select the `Revyu` folder.
+   Open → select the repository root.
 2. Let Gradle sync. First sync will download dependencies — give it a few minutes.
 3. The Gradle wrapper is included, pinned to **Gradle 8.10.2**, so `./gradlew` works
    from a fresh clone (`gradlew.bat` on Windows) — no extra setup needed.
 4. Run on a device or emulator with **API 26+** (Android 8.0 or newer).
+
+See [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) for the full setup guide.
 
 ## Before you can generate anything
 

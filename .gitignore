@@ -36,3 +36,10 @@ revyu-review.zip
 .DS_Store
 Thumbs.db
 *.hprof
+
+# Obsidian (if the vault is ever opened from inside the repo)
+.obsidian/
+.trash/
+
+# Kotlin/Gradle extras
+.kotlin/
