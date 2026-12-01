@@ -32,6 +32,22 @@ import kotlinx.coroutines.delay
 import retrofit2.HttpException
 import java.io.IOException
 import com.revyu.app.core.studyplan.StudyPlanSpec
+import com.revyu.app.core.util.JsonArrayElementStream
+import com.revyu.app.data.remote.ChatChoice
+import com.revyu.app.data.remote.ChatResponseMessage
+import com.revyu.app.data.remote.ChatStreamParser
+import com.revyu.app.data.remote.GeneratedFlashcard
+import com.revyu.app.data.remote.GeneratedQuestion
+import com.revyu.app.data.remote.ResponseFormat
+import com.revyu.app.data.remote.ReviewerSection
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.ResponseBody
 
 class GenerationRepository(
     private val api: OpenRouterApi,
@@ -58,8 +74,14 @@ class GenerationRepository(
         priorityTopics: List<String> = emptyList(),
         angles: List<String> = defaultAngles,
         studentNote: String? = null,
-        onProgress: (String) -> Unit = {}
+        onProgress: (String) -> Unit = {},
+        /** When set, each request is streamed and finished reviewer sections / cards / questions are reported as they appear. */
+        onPreview: ((GenerationPreviewEvent) -> Unit)? = null
     ): RevyuResult<StudySetEntity> {
+        fun enterStage(stage: GenerationStage, label: String) {
+            onProgress(label)
+            onPreview?.invoke(GenerationPreviewEvent.StageChanged(stage))
+        }
         var current = studySet.copy(generationStatus = GenerationStatus.GENERATING, generationError = null)
         val plan: StudyPlanSpec? = current.studyPlanJson?.let {
             runCatching { json.decodeFromString<StudyPlanSpec>(it) }.getOrNull()
@@ -92,7 +114,7 @@ class GenerationRepository(
 
         var outline = decodeOutline(current.outlineJson)
         if (sourceText.length > SourceChunker.MAX_CHUNK_CHARS && outline == null) {
-            onProgress(STEP_OUTLINE)
+            enterStage(GenerationStage.READING, STEP_OUTLINE)
             val topics = mutableListOf<GeneratedTopic>()
             for (group in groupChunks(SourceChunker.chunk(sourceText))) {
                 beforeRequest()
@@ -116,7 +138,7 @@ class GenerationRepository(
         if (!persistedReviewer.isNullOrBlank()) {
             bodyText = persistedReviewer
         } else {
-            onProgress(STEP_REVIEWER)
+            enterStage(GenerationStage.REVIEWER, STEP_REVIEWER)
             beforeRequest()
             val reviewerOutcome = requestJson(
                 messages = PromptBuilder.buildReviewerMessages(
@@ -124,6 +146,9 @@ class GenerationRepository(
                 ),
                 maxTokens = REVIEWER_MAX_TOKENS,
                 temperature = generationTemperature(current.variationIndex),
+                preview = previewSpec<ReviewerSection>(onPreview, PreviewKind.REVIEWER, "sections") {
+                    GenerationPreviewEvent.SectionReady(it)
+                },
                 decode = { json.decodeFromString<StructuredReviewer>(extractJsonObject(it)) }
             ).let { outcome ->
                 if (outcome is RequestOutcome.Success && outcome.value.sections.isEmpty() && outcome.value.overview.isBlank()) {
@@ -159,7 +184,7 @@ class GenerationRepository(
         }
 
         if (flashcardDao.getForStudySetOnce(current.id).isEmpty()) {
-            onProgress(STEP_FLASHCARDS)
+            enterStage(GenerationStage.FLASHCARDS, STEP_FLASHCARDS)
             val siblingFlashcards: List<FlashcardEntity> = siblingStudySets.flatMap { flashcardDao.getForStudySetOnce(it.id) }
             var survivingFlashcards = emptyList<FlashcardEntity>()
             val initialFlashcards = runCatching {
@@ -179,6 +204,10 @@ class GenerationRepository(
                     ),
                     maxTokens = FLASHCARD_MAX_TOKENS,
                     temperature = generationTemperature(current.variationIndex),
+                    preview = previewSpec<GeneratedFlashcard>(onPreview, PreviewKind.FLASHCARDS, "flashcards") { card ->
+                        GeneratedContentValidator.validFlashcards(listOf(card)).firstOrNull()
+                            ?.let { GenerationPreviewEvent.FlashcardReady(it) }
+                    },
                     decode = { json.decodeFromString<GeneratedFlashcardsPayload>(extractJsonObject(it)) }
                 )
                 if (flashcardOutcome is RequestOutcome.Failure) return failForStep(current, STEP_FLASHCARDS, flashcardOutcome)
@@ -268,7 +297,7 @@ class GenerationRepository(
         }
 
         if (questionDao.getForStudySetOnce(current.id).isEmpty()) {
-            onProgress(STEP_QUESTIONS)
+            enterStage(GenerationStage.QUESTIONS, STEP_QUESTIONS)
             val siblingQuestions = siblingStudySets.flatMap { studySetRepository.getQuestionsOnce(it.id) }
             var survivingQuestions = emptyList<QuestionEntity>()
             val initialQuestions = runCatching {
@@ -291,6 +320,10 @@ class GenerationRepository(
                     ),
                     maxTokens = QUESTION_MAX_TOKENS,
                     temperature = generationTemperature(current.variationIndex),
+                    preview = previewSpec<GeneratedQuestion>(onPreview, PreviewKind.QUESTIONS, "questions") { question ->
+                        GeneratedContentValidator.validQuestions(listOf(question)).firstOrNull()
+                            ?.let { GenerationPreviewEvent.QuestionReady(it) }
+                    },
                     decode = { json.decodeFromString<GeneratedQuestionsPayload>(extractJsonObject(it)) }
                 )
                 if (questionOutcome is RequestOutcome.Failure) return failForStep(current, STEP_QUESTIONS, questionOutcome)
@@ -426,14 +459,27 @@ class GenerationRepository(
         messages: List<com.revyu.app.data.remote.ChatMessage>,
         maxTokens: Int,
         temperature: Double = 0.4,
+        preview: PreviewSpec? = null,
         decode: (String) -> T
     ): RequestOutcome<T> {
         var lastFailure = RequestOutcome.Failure(RESPONSE_FORMAT_ERROR, parseFailure = true)
         var tokenBudget = maxTokens
         for (attempt in 1..MAX_ATTEMPTS) {
-            val choice = when (val request = request(messages, tokenBudget, temperature)) {
-                is RequestOutcome.Failure -> return request
-                is RequestOutcome.Success -> request.value
+            val outcome = if (preview != null) {
+                requestStreaming(messages, tokenBudget, temperature, preview).let { streamed ->
+                    if (streamed is RequestOutcome.Failure && streamed.retryWithoutStream) {
+                        preview.onReset()
+                        request(messages, tokenBudget, temperature)
+                    } else {
+                        streamed
+                    }
+                }
+            } else {
+                request(messages, tokenBudget, temperature)
+            }
+            val choice = when (outcome) {
+                is RequestOutcome.Failure -> return outcome
+                is RequestOutcome.Success -> outcome.value
             }
             val content = choice.message.content.orEmpty()
             val parsed = runCatching { decode(content) }.getOrNull()
@@ -452,7 +498,106 @@ class GenerationRepository(
         }
         return lastFailure
     }
+    /** Describes how one request's streamed reply is turned into live preview events. */
+    private class PreviewSpec(
+        val arrayKey: String,
+        val onReset: () -> Unit,
+        val onElement: (String) -> Unit
+    )
 
+    private inline fun <reified T> previewSpec(
+        noinline sink: ((GenerationPreviewEvent) -> Unit)?,
+        kind: PreviewKind,
+        arrayKey: String,
+        crossinline toEvent: (T) -> GenerationPreviewEvent?
+    ): PreviewSpec? {
+        if (sink == null) return null
+        return PreviewSpec(
+            arrayKey = arrayKey,
+            onReset = { sink(GenerationPreviewEvent.Reset(kind)) },
+            onElement = { rawElement ->
+                val decoded = runCatching { json.decodeFromString<T>(rawElement) }.getOrNull()
+                val event = decoded?.let { toEvent(it) }
+                if (event != null) sink(event)
+            }
+        )
+    }
+
+    /**
+     * Same result shape as [request], but the reply is streamed so [preview] can report finished
+     * items while the model is still writing. Failures that look like a streaming problem (not a
+     * bad key, rate limit or HTTP error) ask the caller to retry once without streaming.
+     */
+    private suspend fun requestStreaming(
+        messages: List<com.revyu.app.data.remote.ChatMessage>,
+        maxTokens: Int,
+        temperature: Double,
+        preview: PreviewSpec
+    ): RequestOutcome<ChatChoice> {
+        preview.onReset()
+        val extractor = JsonArrayElementStream(preview.arrayKey)
+        val parser = ChatStreamParser(json) { delta -> extractor.feed(delta).forEach(preview.onElement) }
+        return try {
+            val body = api.createChatCompletionStream(
+                ChatCompletionRequest(
+                    model = OpenRouterApi.MODEL_ID,
+                    messages = messages,
+                    temperature = temperature,
+                    maxTokens = maxTokens,
+                    responseFormat = ResponseFormat(),
+                    stream = true
+                )
+            )
+            readStream(body, parser)
+            val streamed = parser.result()
+            val error = streamed.error
+            when {
+                error != null -> RequestOutcome.Failure(error.message, isRateLimit = error.code == 429)
+                streamed.content.isBlank() -> RequestOutcome.Failure(EMPTY_RESPONSE_ERROR, retryWithoutStream = true)
+                else -> RequestOutcome.Success(
+                    ChatChoice(ChatResponseMessage(role = "assistant", content = streamed.content), streamed.finishReason)
+                )
+            }
+        } catch (e: MissingApiKeyException) {
+            RequestOutcome.Failure(API_KEY_ERROR, isMissingApiKey = true)
+        } catch (e: HttpException) {
+            val errorBody = runCatching { e.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+            Log.w(TAG, "OpenRouter HTTP ${e.code()} (stream): $errorBody")
+            if (e.code() == 429) RequestOutcome.Failure(RATE_LIMIT_ERROR, isRateLimit = true)
+            else RequestOutcome.Failure("OpenRouter returned an error (HTTP ${e.code()}). ${errorBody.take(160)}")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            // A cancelled coroutine closes the stream, which surfaces here as an IOException.
+            currentCoroutineContext().ensureActive()
+            RequestOutcome.Failure("Couldn't reach OpenRouter. Check your connection and try again.", retryWithoutStream = true)
+        } catch (e: Exception) {
+            RequestOutcome.Failure(e.message ?: "Something went wrong while generating this Study Set.", retryWithoutStream = true)
+        }
+    }
+
+    /** Reads the stream line by line off the main thread; cancelling the coroutine closes the body so a stalled read unblocks. */
+    private suspend fun readStream(body: ResponseBody, parser: ChatStreamParser) = coroutineScope {
+        val closer = launch {
+            try {
+                awaitCancellation()
+            } finally {
+                runCatching { body.close() }
+            }
+        }
+        try {
+            withContext(Dispatchers.IO) {
+                val source = body.source()
+                while (true) {
+                    ensureActive()
+                    val line = source.readUtf8Line() ?: break
+                    if (parser.acceptLine(line)) break
+                }
+            }
+        } finally {
+            closer.cancel()
+        }
+    }
     private suspend fun requestPlain(
         messages: List<com.revyu.app.data.remote.ChatMessage>,
         temperature: Double = 0.4
@@ -681,7 +826,8 @@ class GenerationRepository(
             val message: String,
             val isRateLimit: Boolean = false,
             val isMissingApiKey: Boolean = false,
-            val parseFailure: Boolean = false
+            val parseFailure: Boolean = false,
+            val retryWithoutStream: Boolean = false
         ) : RequestOutcome<Nothing>
     }
 

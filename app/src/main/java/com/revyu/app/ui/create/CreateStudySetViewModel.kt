@@ -39,6 +39,9 @@ import com.revyu.app.core.studyplan.StudentNote
 import com.revyu.app.data.remote.GeneratedOutline
 import com.revyu.app.core.studyplan.PlanMode
 import com.revyu.app.data.research.ResearchPrefs
+import com.revyu.app.data.repository.GenerationPreviewEvent
+import com.revyu.app.data.repository.GenerationPreviewState
+import kotlinx.coroutines.Job
 sealed class GenerationUiState {
     data object Idle : GenerationUiState()
     data object InProgress : GenerationUiState()
@@ -192,6 +195,16 @@ class CreateStudySetViewModel(
     var generationStep by mutableStateOf("Reading your file")
         private set
 
+    /** What the live generating screen shows: finished reviewer sections, flashcards and questions so far. */
+    var preview by mutableStateOf(GenerationPreviewState())
+        private set
+
+    private var generationJob: Job? = null
+
+    private fun applyPreviewEvent(event: GenerationPreviewEvent) {
+        preview = preview.apply(event)
+    }
+
     private var activeGenerationStudySet: StudySetEntity? = null
 
     init {
@@ -314,7 +327,13 @@ class CreateStudySetViewModel(
 
         generationState = GenerationUiState.InProgress
         generationStep = "Reading your file"
-        viewModelScope.launch {
+        // A retry of the same material keeps what was already previewed; anything new starts clean.
+        preview = if (activeGenerationStudySet?.sourceMaterialId == material.id) {
+            preview.copy(stage = com.revyu.app.data.repository.GenerationStage.READING)
+        } else {
+            GenerationPreviewState(flashcardTarget = flashcardCount, questionTarget = maxQuestions)
+        }
+        generationJob = viewModelScope.launch {
             val plan = planPreview
             val fullOutline = outline?.takeIf { outlineMaterialId == material.id }
             val reviewedOutline = fullOutline?.let { OutlineSelection.withoutExcluded(it, excludedTopicIds) }
@@ -359,7 +378,8 @@ class CreateStudySetViewModel(
                 rewriteReviewer = rewriteReviewer,
                 priorityTopics = starredTitles,
                 studentNote = studentNote,
-                onProgress = { generationStep = it }
+                onProgress = { generationStep = it },
+                onPreview = { applyPreviewEvent(it) }
             )) {
                 is RevyuResult.Success -> {
                     activeGenerationStudySet = result.data
@@ -377,4 +397,22 @@ class CreateStudySetViewModel(
     }
 
     fun retryGeneration() = startGeneration()
+
+    /** Stops an in-flight generation and throws away the unfinished Study Set. */
+    fun cancelGeneration() {
+        generationJob?.cancel()
+        generationJob = null
+        val unfinished = activeGenerationStudySet
+        activeGenerationStudySet = null
+        generationState = GenerationUiState.Idle
+        preview = GenerationPreviewState()
+        if (unfinished != null) {
+            viewModelScope.launch {
+                // Re-read the row: the copy held here predates the reviewer PDF path and status updates.
+                studySetRepository.getById(unfinished.id)
+                    ?.takeIf { it.generationStatus != GenerationStatus.READY }
+                    ?.let { studySetRepository.deleteStudySet(it) }
+            }
+        }
+    }
 }

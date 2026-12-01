@@ -2,6 +2,7 @@ package com.revyu.app.data.remote
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class ChatMessage(
@@ -37,7 +38,9 @@ data class ChatCompletionRequest(
     @SerialName("max_tokens") val maxTokens: Int = 12000,
     @SerialName("top_p") val topP: Double = 0.95,
     val reasoning: ReasoningConfig = ReasoningConfig(),
-    @SerialName("response_format") val responseFormat: ResponseFormat? = ResponseFormat()
+    @SerialName("response_format") val responseFormat: ResponseFormat? = ResponseFormat(),
+    /** true asks OpenRouter for a server-sent-event stream; false is omitted from the JSON entirely. */
+    val stream: Boolean = false
 )
 
 @Serializable
@@ -57,4 +60,29 @@ data class ChatCompletionResponse(
 data class ApiError(
     val message: String,
     val code: Int? = null
+)
+
+/** One server-sent-event chunk of a streamed completion. */
+@Serializable
+data class ChatStreamChunk(
+    val choices: List<ChatStreamChoice> = emptyList(),
+    val error: ChatStreamError? = null
+)
+
+/** Mid-stream errors carry a string or numeric code depending on the provider, so keep it loose. */
+@Serializable
+data class ChatStreamError(
+    val message: String = "",
+    val code: JsonElement? = null
+)
+
+@Serializable
+data class ChatStreamChoice(
+    val delta: ChatStreamDelta? = null,
+    @SerialName("finish_reason") val finishReason: String? = null
+)
+
+@Serializable
+data class ChatStreamDelta(
+    val content: String? = null
 )
