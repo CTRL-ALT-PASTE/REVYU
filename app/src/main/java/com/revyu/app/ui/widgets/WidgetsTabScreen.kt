@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -31,10 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.revyu.app.R
 import com.revyu.app.data.local.entities.pinnableWidgetKeys
 import com.revyu.app.data.local.entities.practiceWidgetKeys
 import com.revyu.app.di.LocalAppContainer
@@ -86,10 +83,6 @@ fun WidgetsTabScreen(
                     openStudySet = onOpenStudySet,
                     openExam = onOpenExam
                 )
-            }
-
-            item {
-                PracticeLauncherWidgetsSection()
             }
 
             item {
@@ -171,7 +164,7 @@ private fun LauncherWidgetCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Launcher widget", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Your schedule at a glance — 2x2, 4x2, or 4x4 on the home screen.",
+                        "Schedule, flashcards, quiz, Q&A and exam in one widget. Tap the dots to switch pages.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -195,87 +188,6 @@ private fun LauncherWidgetCard(
                     onClick = onRefresh,
                     modifier = Modifier.height(40.dp)
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PracticeLauncherWidgetsSection() {
-    val context = LocalContext.current
-    val widgets = listOf(
-        Triple(
-            R.string.practice_widget_label_flashcard,
-            R.string.practice_widget_desc_flashcard,
-            ComponentName(context.packageName, "com.revyu.app.widget.interactive.FlashcardWidgetProvider")
-        ),
-        Triple(
-            R.string.practice_widget_label_question,
-            R.string.practice_widget_desc_question,
-            ComponentName(context.packageName, "com.revyu.app.widget.interactive.QuestionWidgetProvider")
-        ),
-        Triple(
-            R.string.practice_widget_label_qna,
-            R.string.practice_widget_desc_qna,
-            ComponentName(context.packageName, "com.revyu.app.widget.interactive.QnAWidgetProvider")
-        ),
-        Triple(
-            R.string.practice_widget_label_exam,
-            R.string.practice_widget_desc_exam,
-            ComponentName(context.packageName, "com.revyu.app.widget.interactive.ExamWidgetProvider")
-        )
-    )
-
-    Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.padding(top = 8.dp)
-    ) {
-        Text(
-            stringResource(R.string.practice_widgets_section),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
-        )
-        Text(
-            stringResource(R.string.practice_widgets_section_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 4.dp)
-        )
-        widgets.forEach { (labelRes, descRes, component) ->
-            val label = context.getString(labelRes)
-            MarginRuleCard(accentColor = MaterialTheme.colorScheme.secondary) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            Icons.Filled.Widgets,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(label, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                context.getString(descRes),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Button(
-                        onClick = {
-                            WidgetPinController.pin(
-                                context,
-                                component,
-                                fallbackMessage = "Long-press a free spot on your home screen, then Widgets \u2192 $label."
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.practice_add))
-                    }
-                }
             }
         }
     }

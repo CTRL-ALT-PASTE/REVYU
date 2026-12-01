@@ -147,6 +147,55 @@ class PdfReviewerRenderer(private val context: Context) {
         outFile.absolutePath
     }
 
+    /**
+     * Renders the structured reviewer (saved as JSON in StudySetEntity.reviewerBlocksJson) with the full layout:
+     * header + overview + contents, running header, "Page X of Y" footer, bullets, definitions, callouts,
+     * tables, formulas, cheat sheet and glossary.
+     *
+     * Throws if the JSON cannot be parsed or drawn, so the caller can fall back to [render].
+     * Needs no network, so it is also what "Re-layout PDF" uses after the user changes columns/font/margins.
+     */
+    suspend fun renderStructured(
+        studySetId: String,
+        subjectName: String,
+        studySetTitle: String,
+        blocksJson: String,
+        columns: Int,
+        fontStyle: ReviewerFontStyle,
+        fontSizeSp: Int,
+        margins: ReviewerMargins,
+        sourceLabel: String? = null
+    ): String = withContext(Dispatchers.IO) {
+        val parsed = ReviewerJsonParser.parse(blocksJson)
+            ?: throw IllegalArgumentException("Reviewer JSON could not be parsed")
+        val document = StructuredReviewerPdf(
+            doc = parsed,
+            subjectName = subjectName,
+            studySetTitle = studySetTitle,
+            sourceLabel = sourceLabel,
+            columns = columns,
+            fontStyle = fontStyle,
+            fontSizeSp = fontSizeSp,
+            margins = margins
+        ).build()
+
+        val dir = File(context.filesDir, "reviewers").apply { mkdirs() }
+        val outFile = File(dir, "$studySetId.pdf")
+        val tmpFile = File(dir, "$studySetId.pdf.tmp")
+        try {
+            FileOutputStream(tmpFile).use { document.writeTo(it) }
+        } finally {
+            document.close()
+        }
+        // Write to a temp file first so a failed re-layout never leaves a half-written PDF behind.
+        if (outFile.exists()) outFile.delete()
+        if (!tmpFile.renameTo(outFile)) {
+            tmpFile.copyTo(outFile, overwrite = true)
+            tmpFile.delete()
+        }
+        outFile.absolutePath
+    }
+
     private fun wrapParagraph(text: String, paint: Paint, maxWidth: Float): List<String> {
         val words = text.split(Regex("\\s+")).filter { it.isNotBlank() }
         val lines = mutableListOf<String>()

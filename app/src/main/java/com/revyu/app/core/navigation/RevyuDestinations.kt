@@ -43,6 +43,7 @@ object RevyuDestinations {
     const val UploadMaterial = "upload"
     const val CustomizeReviewer = "reviewer"
     const val CustomizePractice = "practice"
+    const val OutlineReview = "outline"
     const val Generating = "generating"
 
     const val StudySetOverviewPattern = "study_set/{studySetId}"

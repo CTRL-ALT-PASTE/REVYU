@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,7 +39,11 @@ import com.revyu.app.data.local.entities.FlashcardEntity
 import com.revyu.app.ui.components.EmptyState
 
 @Composable
-fun FlashcardsTab(flashcards: List<FlashcardEntity>) {
+fun FlashcardsTab(
+    flashcards: List<FlashcardEntity>,
+    onEdit: (FlashcardEntity, String, String) -> Unit = { _, _, _ -> },
+    onDelete: (FlashcardEntity) -> Unit = {}
+) {
     if (flashcards.isEmpty()) {
         EmptyState(title = "No flashcards yet", body = "This Study Set is still generating.")
         return
@@ -45,6 +52,8 @@ fun FlashcardsTab(flashcards: List<FlashcardEntity>) {
     var index by remember(flashcards) { mutableIntStateOf(0) }
     var showingBack by remember(flashcards) { mutableStateOf(false) }
     val card = flashcards[index]
+    var showEdit by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(20.dp),
@@ -82,6 +91,52 @@ fun FlashcardsTab(flashcards: List<FlashcardEntity>) {
                 onClick = { if (index < flashcards.lastIndex) { index++; showingBack = false } },
                 enabled = index < flashcards.lastIndex
             ) { Icon(Icons.Filled.ChevronRight, contentDescription = "Next") }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { showEdit = true }) { Text("Edit card") }
+            TextButton(onClick = { showDelete = true }) { Text("Delete card") }
+        }
+
+        if (showEdit) {
+            var front by remember(card.id) { mutableStateOf(card.front) }
+            var back by remember(card.id) { mutableStateOf(card.back) }
+            AlertDialog(
+                onDismissRequest = { showEdit = false },
+                title = { Text("Edit flashcard") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = front, onValueChange = { front = it }, label = { Text("Front") })
+                        OutlinedTextField(value = back, onValueChange = { back = it }, label = { Text("Back") })
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onEdit(card, front.trim(), back.trim())
+                            showEdit = false
+                        },
+                        enabled = front.isNotBlank() && back.isNotBlank()
+                    ) { Text("Save") }
+                },
+                dismissButton = { TextButton(onClick = { showEdit = false }) { Text("Cancel") } }
+            )
+        }
+
+        if (showDelete) {
+            AlertDialog(
+                onDismissRequest = { showDelete = false },
+                title = { Text("Delete this flashcard?") },
+                text = { Text("This can't be undone.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onDelete(card)
+                        showDelete = false
+                    }) { Text("Delete") }
+                },
+                dismissButton = { TextButton(onClick = { showDelete = false }) { Text("Cancel") } }
+            )
         }
     }
 }

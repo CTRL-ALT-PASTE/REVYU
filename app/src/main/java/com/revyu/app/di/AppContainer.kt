@@ -8,6 +8,10 @@ import com.revyu.app.data.local.RevyuDatabase
 import com.revyu.app.data.remote.ApiKeyManager
 import com.revyu.app.data.remote.ApiKeyProvider
 import com.revyu.app.data.remote.OpenRouterClient
+import com.revyu.app.BuildConfig
+import com.revyu.app.data.repository.StudyPlanContextRepository
+import com.revyu.app.core.util.MaterialExtractor
+import com.revyu.app.data.remote.MarkItDownClient
 import com.revyu.app.data.repository.CalendarEventRepository
 import com.revyu.app.data.repository.GenerationRepository
 import com.revyu.app.data.repository.SettingsRepository
@@ -18,6 +22,8 @@ import com.revyu.app.data.repository.StudyMaterialRepository
 import com.revyu.app.data.repository.StudySetRepository
 import com.revyu.app.data.repository.SubjectRepository
 import com.revyu.app.data.repository.WidgetDataRepository
+import com.revyu.app.data.research.ResearchPrefs
+import com.revyu.app.data.research.ResearchRepository
 
 /**
  * Simple hand-written service locator instead of Hilt/Dagger.
@@ -55,7 +61,18 @@ class AppContainer(context: Context) {
     val networkObserver: com.revyu.app.core.util.NetworkObserver by lazy {
         com.revyu.app.core.util.NetworkObserver(appContext)
     }
+        val markItDownClient: MarkItDownClient by lazy {
+        MarkItDownClient(
+            baseUrl = BuildConfig.MARKITDOWN_BASE_URL,
+            apiKey = BuildConfig.MARKITDOWN_API_KEY,
+            debug = BuildConfig.DEBUG
+        )
+    }
 
+    /** Routes uploads: PPTX to the MarkItDown server (on-device fallback), the rest on-device. */
+    val materialExtractor: MaterialExtractor by lazy {
+        MaterialExtractor(appContext, fileTextExtractor, markItDownClient, networkObserver)
+    }
     val pdfReviewerRenderer: PdfReviewerRenderer by lazy { PdfReviewerRenderer(appContext) }
 
     val subjectRepository: SubjectRepository by lazy {
@@ -63,7 +80,7 @@ class AppContainer(context: Context) {
     }
 
     val studyMaterialRepository: StudyMaterialRepository by lazy {
-        StudyMaterialRepository(database.studyMaterialDao(), fileTextExtractor)
+        StudyMaterialRepository(database.studyMaterialDao(), materialExtractor)
     }
 
     val studySetRepository: StudySetRepository by lazy {
@@ -71,7 +88,8 @@ class AppContainer(context: Context) {
             studySetDao = database.studySetDao(),
             flashcardDao = database.flashcardDao(),
             questionDao = database.questionDao(),
-            examAttemptDao = database.examAttemptDao()
+            examAttemptDao = database.examAttemptDao(),
+            materialDao = database.studyMaterialDao()
         )
     }
 
@@ -84,7 +102,20 @@ class AppContainer(context: Context) {
             pdfRenderer = pdfReviewerRenderer
         )
     }
+    val studyPlanContextRepository: StudyPlanContextRepository by lazy {
+        StudyPlanContextRepository(database.calendarEventDao(), database.questionDao())
+    }
+    val researchPrefs: ResearchPrefs by lazy { ResearchPrefs(appContext) }
 
+    val researchRepository: ResearchRepository by lazy {
+        ResearchRepository(
+            prefs = researchPrefs,
+            studySetDao = database.studySetDao(),
+            questionDao = database.questionDao(),
+            attemptDao = database.examAttemptDao(),
+            outcomeDao = database.examOutcomeDao()
+        )
+    }
     val smartCalendarRepository: SmartCalendarRepository by lazy {
         SmartCalendarRepository(subjectRepository, studySetRepository)
     }

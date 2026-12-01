@@ -63,7 +63,7 @@ import com.revyu.app.ui.vault.SemesterVaultSubjectsScreen
 import com.revyu.app.ui.vault.SemesterVaultViewModel
 import com.revyu.app.ui.widgets.WidgetsTabScreen
 import com.revyu.app.work.WorkScheduler
-
+import com.revyu.app.ui.create.OutlineReviewScreen
 private data class BottomTab(
     val route: String,
     val label: String,
@@ -353,6 +353,14 @@ fun RevyuNavHost(
                     val wizardViewModel = rememberWizardViewModel(navController, backStackEntry, context)
                     CustomizePracticeScreen(
                         viewModel = wizardViewModel,
+                        onGenerate = { navController.navigate(RevyuDestinations.OutlineReview) },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(RevyuDestinations.OutlineReview) { backStackEntry ->
+                    val wizardViewModel = rememberWizardViewModel(navController, backStackEntry, context)
+                    OutlineReviewScreen(
+                        viewModel = wizardViewModel,
                         onGenerate = { navController.navigate(RevyuDestinations.Generating) },
                         onBack = { navController.popBackStack() }
                     )
@@ -538,6 +546,8 @@ private fun rememberWizardViewModel(
                 studyMaterialRepository = container.studyMaterialRepository,
                 studySetRepository = container.studySetRepository,
                 generationRepository = container.generationRepository,
+                studyPlanContext = container.studyPlanContextRepository,
+                researchPrefs = container.researchPrefs,
                 networkObserver = container.networkObserver
             )
         }

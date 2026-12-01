@@ -2,9 +2,15 @@ package com.revyu.app.widget
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.Intent
 import android.content.Context
 import com.revyu.app.R
 import com.revyu.app.core.widget.SmartScheduleData
+import com.revyu.app.widget.hub.HubController
+import com.revyu.app.widget.hub.HubPage
+import com.revyu.app.widget.hub.HubPageStore
+import com.revyu.app.widget.hub.HubPagerUi
+import com.revyu.app.widget.interactive.PracticeWidgetRenderer
 import com.revyu.app.work.WorkScheduler
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -56,15 +62,32 @@ class RevyuWidgetProvider : AppWidgetProvider() {
             hasSchedule = false
         )
         appWidgetIds.forEach { id ->
-            val layoutRes = RevyuWidgetRenderer.appWidgetManagerSizeToLayout(appWidgetManager, id)
-                .takeIf { it != 0 }
-                ?: R.layout.widget_schedule_medium
-            appWidgetManager.updateAppWidget(
-                id,
+            val page = HubPageStore.load(context, id)
+            val views = if (page == HubPage.HOME) {
+                val layoutRes = RevyuWidgetRenderer.appWidgetManagerSizeToLayout(appWidgetManager, id)
+                    .takeIf { it != 0 }
+                    ?: R.layout.widget_schedule_medium
                 RevyuWidgetRenderer.render(context, layoutRes, placeholder)
-            )
+            } else {
+                PracticeWidgetRenderer.renderEmpty(context, R.layout.widget_hub_practice)
+            }
+            HubPagerUi.bind(views, page) { HubController.goPagePendingIntent(context, id, it) }
+            appWidgetManager.updateAppWidget(id, views)
         }
         WorkScheduler.refreshWidgetsNow(context)
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        HubController.onDeleted(context, appWidgetIds)
+    }
+
+    /** Page-dot taps and the practice pages' buttons arrive here and are handled by [HubController]. */
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (HubController.isHubAction(intent)) {
+            val pendingResult = goAsync()
+            HubController.handle(context, intent) { pendingResult.finish() }
+        }
     }
 
     override fun onAppWidgetOptionsChanged(

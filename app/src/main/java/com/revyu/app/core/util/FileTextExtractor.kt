@@ -43,6 +43,10 @@ class FileTextExtractor(private val context: Context) {
                 res.text
             }
             SourceFileType.TXT, SourceFileType.MD -> extractPlainText(uri)
+            // No on-device spreadsheet reader: .xlsx is only supported via the MarkItDown server.
+            SourceFileType.XLSX -> throw ExtractionException(
+                "Excel files (.xlsx) can only be read by the conversion server."
+            )
         }
         val cleaned = text.trim()
         if (cleaned.isEmpty()) {
@@ -51,13 +55,14 @@ class FileTextExtractor(private val context: Context) {
         ExtractionResult(text = cleaned, sourceType = type, fileName = fileName, warning = warning)
     }
 
-    private fun detectType(fileName: String): SourceFileType = when {
+        fun detectType(fileName: String): SourceFileType = when {
         fileName.endsWith(".pdf", ignoreCase = true) -> SourceFileType.PDF
         fileName.endsWith(".docx", ignoreCase = true) -> SourceFileType.DOCX
         fileName.endsWith(".pptx", ignoreCase = true) -> SourceFileType.PPTX
+        fileName.endsWith(".xlsx", ignoreCase = true) -> SourceFileType.XLSX
         fileName.endsWith(".md", ignoreCase = true) -> SourceFileType.MD
         fileName.endsWith(".txt", ignoreCase = true) -> SourceFileType.TXT
-        else -> throw ExtractionException("Unsupported file type. Please upload PDF, DOCX, PPTX, TXT, or MD.")
+        else -> throw ExtractionException("Unsupported file type. Please upload PDF, DOCX, PPTX, XLSX, TXT, or MD.")
     }
 
     private fun extractPptx(uri: Uri): PptxTextExtractor.PptxExtractionResult {

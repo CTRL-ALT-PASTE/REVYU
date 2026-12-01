@@ -9,10 +9,17 @@ data class ChatMessage(
     val content: String
 )
 
+/** Reply message. content can be null when a reasoning model runs out of tokens while thinking. */
+@Serializable
+data class ChatResponseMessage(
+    val role: String? = null,
+    val content: String? = null
+)
+
 @Serializable
 data class ReasoningConfig(
     val enabled: Boolean = true,
-    val effort: String = "medium",
+    val effort: String = "low",
     /** We don't surface reasoning text in the UI, so ask OpenRouter to omit it from the payload. */
     val exclude: Boolean = true
 )
@@ -27,15 +34,15 @@ data class ChatCompletionRequest(
     val model: String,
     val messages: List<ChatMessage>,
     val temperature: Double = 0.4,
-    @SerialName("max_tokens") val maxTokens: Int = 4096,
+    @SerialName("max_tokens") val maxTokens: Int = 12000,
     @SerialName("top_p") val topP: Double = 0.95,
     val reasoning: ReasoningConfig = ReasoningConfig(),
-    @SerialName("response_format") val responseFormat: ResponseFormat = ResponseFormat()
+    @SerialName("response_format") val responseFormat: ResponseFormat? = ResponseFormat()
 )
 
 @Serializable
 data class ChatChoice(
-    val message: ChatMessage,
+    val message: ChatResponseMessage,
     @SerialName("finish_reason") val finishReason: String? = null
 )
 

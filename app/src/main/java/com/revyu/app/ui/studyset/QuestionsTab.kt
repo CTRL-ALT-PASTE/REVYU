@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,7 +27,10 @@ import com.revyu.app.ui.components.EmptyState
 import com.revyu.app.ui.components.MarginRuleCard
 
 @Composable
-fun QuestionsTab(questions: List<QuestionEntity>) {
+fun QuestionsTab(
+    questions: List<QuestionEntity>,
+    onDelete: (QuestionEntity) -> Unit = {}
+) {
     if (questions.isEmpty()) {
         EmptyState(title = "No questions yet", body = "This Study Set is still generating.")
         return
@@ -37,15 +42,16 @@ fun QuestionsTab(questions: List<QuestionEntity>) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(questions, key = { it.id }) { question ->
-            PracticeQuestionCard(question)
+            PracticeQuestionCard(question, onDelete)
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
 }
 
 @Composable
-private fun PracticeQuestionCard(question: QuestionEntity) {
+private fun PracticeQuestionCard(question: QuestionEntity, onDelete: (QuestionEntity) -> Unit) {
     var revealed by remember(question.id) { mutableStateOf(false) }
+    var showDelete by remember(question.id) { mutableStateOf(false) }
 
     MarginRuleCard(onClick = { revealed = !revealed }) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -69,6 +75,7 @@ private fun PracticeQuestionCard(question: QuestionEntity) {
                     style = MaterialTheme.typography.titleSmall,
                     color = PassGreen
                 )
+                TextButton(onClick = { showDelete = true }) { Text("Delete question") }
             } else {
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -78,5 +85,20 @@ private fun PracticeQuestionCard(question: QuestionEntity) {
                 )
             }
         }
+    }
+
+    if (showDelete) {
+        AlertDialog(
+            onDismissRequest = { showDelete = false },
+            title = { Text("Delete this question?") },
+            text = { Text("This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(question)
+                    showDelete = false
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { showDelete = false }) { Text("Cancel") } }
+        )
     }
 }

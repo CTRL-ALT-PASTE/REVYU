@@ -87,4 +87,17 @@ class StudySetViewModel(
             isRetrying = false
         }
     }
+
+    fun editFlashcard(id: String, front: String, back: String) {
+        if (front.isBlank() || back.isBlank()) return
+        viewModelScope.launch { studySetRepository.updateFlashcardText(id, front.trim(), back.trim()) }
+    }
+
+    fun deleteFlashcard(id: String) {
+        viewModelScope.launch { studySetRepository.deleteFlashcard(id) }
+    }
+
+    fun deleteQuestion(id: String) {
+        viewModelScope.launch { studySetRepository.deleteQuestion(id) }
+    }
 }

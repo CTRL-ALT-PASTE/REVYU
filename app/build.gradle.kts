@@ -14,7 +14,10 @@ val secretsProperties = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 val openRouterApiKey = secretsProperties.getProperty("OPENROUTER_API_KEY", "")
-
+// MarkItDown backend (self-hosted). Both default to "" so the app still builds without
+// them; PPTX uploads then fall back to on-device extraction.
+val markItDownBaseUrl = secretsProperties.getProperty("MARKITDOWN_BASE_URL", "").trim()
+val markItDownApiKey = secretsProperties.getProperty("MARKITDOWN_API_KEY", "").trim()
 android {
     namespace = "com.revyu.app"
     compileSdk = 34
@@ -28,7 +31,9 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "OPENROUTER_API_KEY", "\"$openRouterApiKey\"")
+                buildConfigField("String", "OPENROUTER_API_KEY", "\"$openRouterApiKey\"")
+        buildConfigField("String", "MARKITDOWN_BASE_URL", "\"$markItDownBaseUrl\"")
+        buildConfigField("String", "MARKITDOWN_API_KEY", "\"$markItDownApiKey\"")
     }
 
     buildTypes {

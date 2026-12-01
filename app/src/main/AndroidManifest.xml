@@ -38,7 +38,7 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-    <!-- Smart Calendar launcher widget -->
+        <!-- The one Revyu launcher widget: Home (schedule) + Flashcard / Quiz / Q&A / Exam pages -->
         <receiver
             android:name=".widget.RevyuWidgetProvider"
             android:exported="false"
@@ -55,55 +55,6 @@
         <receiver
             android:name=".widget.WidgetPinResultReceiver"
             android:exported="false" />
-
-        <!-- Interactive practice launcher widgets -->
-        <receiver
-            android:name=".widget.interactive.FlashcardWidgetProvider"
-            android:exported="false"
-            android:label="@string/practice_widget_label_flashcard">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/flashcard_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.interactive.QuestionWidgetProvider"
-            android:exported="false"
-            android:label="@string/practice_widget_label_question">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/question_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.interactive.QnAWidgetProvider"
-            android:exported="false"
-            android:label="@string/practice_widget_label_qna">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/qna_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.interactive.ExamWidgetProvider"
-            android:exported="false"
-            android:label="@string/practice_widget_label_exam">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/exam_widget_info" />
-        </receiver>
 
     </application>
 

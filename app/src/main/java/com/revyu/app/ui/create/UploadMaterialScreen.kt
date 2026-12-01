@@ -16,9 +16,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -27,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.revyu.app.core.util.ExtractionStatus
 import com.revyu.app.data.local.entities.StudyMaterialEntity
 import com.revyu.app.ui.components.EmptyState
 import com.revyu.app.ui.components.ErrorBanner
@@ -59,17 +62,17 @@ fun UploadMaterialScreen(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
         ) {
-            WizardStepHeader(step = 1, total = 4, title = "Upload study material")
+            WizardStepHeader(step = 1, total = 5, title = "Upload study material")
             Spacer(Modifier.height(4.dp))
             Text(
-                "PDF, DOCX, PPTX, TXT, or MD for ${viewModel.subjectName}.",
+                "PDF, DOCX, PPTX, XLSX, TXT, or MD for ${viewModel.subjectName}.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(16.dp))
 
             if (!isOnline) {
-                InfoBanner(message = "You are offline. All 5 file formats (PDF, DOCX, PPTX, TXT, MD) extract locally on your device.")
+                                InfoBanner(message = "You are offline. Files are read on your device. PowerPoint files use the built-in reader instead of the conversion server.")
                 Spacer(Modifier.height(12.dp))
             }
 
@@ -79,14 +82,51 @@ fun UploadMaterialScreen(
             }
 
             when (val upload = viewModel.uploadState) {
-                is UploadUiState.Uploading -> LoadingState("Reading your file…")
-                is UploadUiState.ExistingStudySetFound -> {
-                    val context = LocalContext.current
-                    LaunchedEffect(upload.studySetId) {
-                        android.widget.Toast.makeText(context, upload.message, android.widget.Toast.LENGTH_LONG).show()
-                        onOpenExistingStudySet(upload.studySetId)
+                is UploadUiState.Uploading -> LoadingState(
+                    when (viewModel.uploadStatus) {
+                        ExtractionStatus.Reading -> "Reading your file…"
+                        ExtractionStatus.WakingServer -> "Waking up the conversion server. This can take up to a minute…"
+                        ExtractionStatus.Converting -> "Converting your PowerPoint…"
                     }
-                    LoadingState("Opening existing Study Set…")
+                )
+                is UploadUiState.ExistingStudySetsFound -> {
+                    AlertDialog(
+                        onDismissRequest = {
+                            viewModel.dismissUploadState()
+                        },
+                        title = { Text("Existing Study Sets") },
+                        text = {
+                            Text("You already have ${upload.count} ${if (upload.count == 1) "Study Set" else "Study Sets"} from this file.")
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                viewModel.dismissUploadState()
+                                onNext()
+                            }) {
+                                Text("Create a new variation", maxLines = 1)
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                onOpenExistingStudySet(upload.latestStudySetId)
+                            }) {
+                                Text("Open latest", maxLines = 1)
+                            }
+                        }
+                    )
+
+                    PrimaryButton(
+                        text = "Choose file",
+                        onClick = { filePicker.launch(arrayOf("*/*")) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    viewModel.selectedMaterial?.let { selected ->
+                        Spacer(Modifier.height(16.dp))
+                        Text("Selected", style = MaterialTheme.typography.labelLarge)
+                        Spacer(Modifier.height(6.dp))
+                        MaterialRow(material = selected, isSelected = true, onClick = {})
+                    }
                 }
                 is UploadUiState.Failed -> {
                     ErrorBanner(upload.message)

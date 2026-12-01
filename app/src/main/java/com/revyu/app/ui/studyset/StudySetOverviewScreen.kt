@@ -115,8 +115,15 @@ fun StudySetOverviewScreen(
                 Box(modifier = Modifier.weight(1f)) {
                     when (selectedTab) {
                         0 -> ReviewerTab(studySet?.reviewerPdfPath, studySet?.title.orEmpty())
-                        1 -> FlashcardsTab(state.flashcards)
-                        2 -> QuestionsTab(state.questions)
+                        1 -> FlashcardsTab(
+                            flashcards = state.flashcards,
+                            onEdit = { card, front, back -> viewModel.editFlashcard(card.id, front, back) },
+                            onDelete = { card -> viewModel.deleteFlashcard(card.id) }
+                        )
+                        2 -> QuestionsTab(
+                            questions = state.questions,
+                            onDelete = { question -> viewModel.deleteQuestion(question.id) }
+                        )
                     }
                 }
 

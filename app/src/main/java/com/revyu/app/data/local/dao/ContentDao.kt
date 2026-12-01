@@ -8,10 +8,17 @@ import androidx.room.Update
 import com.revyu.app.data.local.entities.ExamAttemptEntity
 import com.revyu.app.data.local.entities.FlashcardEntity
 import com.revyu.app.data.local.entities.QuestionEntity
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface FlashcardDao {
+    @Query("DELETE FROM flashcards WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("UPDATE flashcards SET front = :front, back = :back WHERE id = :id")
+    suspend fun updateText(id: String, front: String, back: String)
+
     @Query("SELECT * FROM flashcards WHERE studySetId = :studySetId ORDER BY orderIndex ASC")
     fun observeForStudySet(studySetId: String): Flow<List<FlashcardEntity>>
 
@@ -23,10 +30,17 @@ interface FlashcardDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(cards: List<FlashcardEntity>)
+
+    @Query("UPDATE flashcards SET mastery = :mastery, reviewCount = :reviewCount, lastReviewedAt = :lastReviewedAt, starred = :starred WHERE id = :id")
+    suspend fun updateProgress(id: String, mastery: Int, reviewCount: Int, lastReviewedAt: Instant?, starred: Boolean)
 }
 
 @Dao
 interface QuestionDao {
+
+    @Query("DELETE FROM questions WHERE id = :id")
+    suspend fun deleteById(id: String)
+
     @Query("SELECT * FROM questions WHERE studySetId = :studySetId ORDER BY orderIndex ASC")
     fun observeForStudySet(studySetId: String): Flow<List<QuestionEntity>>
 
@@ -36,12 +50,21 @@ interface QuestionDao {
     @Query("SELECT * FROM questions ORDER BY studySetId, orderIndex ASC")
     suspend fun getAllOnce(): List<QuestionEntity>
 
+    @Query("SELECT questions.* FROM questions INNER JOIN study_sets ON questions.studySetId = study_sets.id WHERE study_sets.subjectId = :subjectId")
+    suspend fun getForSubjectOnce(subjectId: String): List<QuestionEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(questions: List<QuestionEntity>)
+
+    @Query("UPDATE questions SET timesAsked = :timesAsked, timesCorrect = :timesCorrect, lastAskedAt = :lastAskedAt, lastCorrect = :lastCorrect WHERE id = :id")
+    suspend fun updateProgress(id: String, timesAsked: Int, timesCorrect: Int, lastAskedAt: Instant?, lastCorrect: Boolean?)
 }
 
 @Dao
 interface ExamAttemptDao {
+    @Query("SELECT * FROM exam_attempts WHERE submittedAt IS NOT NULL")
+    suspend fun getAllSubmittedOnce(): List<ExamAttemptEntity>
+
     @Query("SELECT * FROM exam_attempts WHERE studySetId = :studySetId ORDER BY startedAt DESC")
     fun observeForStudySet(studySetId: String): Flow<List<ExamAttemptEntity>>
 

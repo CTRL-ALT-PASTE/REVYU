@@ -250,8 +250,13 @@ object PracticeWidgetRenderer {
         primaryLabel = ""
     )
 
-    fun render(context: Context, model: RenderModel, intents: ClickIntents): RemoteViews {
-        val v = RemoteViews(context.packageName, R.layout.widget_practice)
+    fun render(
+        context: Context,
+        model: RenderModel,
+        intents: ClickIntents,
+        layoutRes: Int = R.layout.widget_practice
+    ): RemoteViews {
+        val v = RemoteViews(context.packageName, layoutRes)
 
         v.setTextViewText(R.id.widget_practice_header_title, model.title)
         if (model.pill.isBlank()) {
@@ -341,8 +346,8 @@ object PracticeWidgetRenderer {
         return v
     }
 
-    fun renderEmpty(context: Context): RemoteViews {
-        val v = RemoteViews(context.packageName, R.layout.widget_practice)
+    fun renderEmpty(context: Context, layoutRes: Int = R.layout.widget_practice): RemoteViews {
+        val v = RemoteViews(context.packageName, layoutRes)
         v.setTextViewText(R.id.widget_practice_header_title, context.getString(R.string.app_name))
         v.setViewVisibility(R.id.widget_practice_header_pill, View.GONE)
         v.setTextViewText(R.id.widget_practice_prompt, context.getString(R.string.practice_loading))

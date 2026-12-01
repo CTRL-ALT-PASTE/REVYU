@@ -159,21 +159,13 @@ fun HomeGridSection(
     }
 }
 
-/** One-tap "Add to home screen" chips for every launcher widget, on the Home tab. */
+/** One-tap "Add to home screen" chip for the single Revyu launcher widget, on the Home tab. */
 @Composable
 private fun LauncherAddWidgetsRow() {
     val context = LocalContext.current
     val widgets = listOf(
-        context.getString(R.string.practice_add_schedule) to
-            ComponentName(context.packageName, "com.revyu.app.widget.RevyuWidgetProvider"),
-        context.getString(R.string.practice_add_flashcard) to
-            ComponentName(context.packageName, "com.revyu.app.widget.interactive.FlashcardWidgetProvider"),
-        context.getString(R.string.practice_add_question) to
-            ComponentName(context.packageName, "com.revyu.app.widget.interactive.QuestionWidgetProvider"),
-        context.getString(R.string.practice_add_qna) to
-            ComponentName(context.packageName, "com.revyu.app.widget.interactive.QnAWidgetProvider"),
-        context.getString(R.string.practice_add_exam) to
-            ComponentName(context.packageName, "com.revyu.app.widget.interactive.ExamWidgetProvider")
+        context.getString(R.string.practice_add_hub) to
+                ComponentName(context.packageName, "com.revyu.app.widget.RevyuWidgetProvider")
     )
     Column {
         Text(
